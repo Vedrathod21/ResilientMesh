@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ResilientMesh" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/cd_gold</item>
+        <item name="colorOnPrimary">@color/cd_black</item>
+        <item name="colorSecondary">@color/cd_blue</item>
+        <item name="colorOnSecondary">@color/cd_ivory</item>
+        <item name="android:colorBackground">@color/cd_black</item>
+        <item name="colorSurface">@color/cd_midnight</item>
+        <item name="colorOnSurface">@color/cd_ivory</item>
+        <item name="colorOutline">@color/cd_border</item>
+        <item name="android:statusBarColor">@color/cd_black</item>
+        <item name="android:navigationBarColor">@color/cd_black</item>
+    </style>
+</resources>

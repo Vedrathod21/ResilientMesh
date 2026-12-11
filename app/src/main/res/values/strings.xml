@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ResilientMesh</string>
+    <string name="tagline">Communication Without Internet</string>
+    <string name="brand">Cloud Dynasty · ResilientMesh</string>
+    <string name="start_discovery">Start Discovery</string>
+    <string name="stop_discovery">Stop Discovery</string>
+    <string name="send_message">Send</string>
+    <string name="message_hint">Type emergency message…</string>
+    <string name="no_peers">No nearby peers discovered</string>
+    <string name="connected_peers">Connected Peers</string>
+    <string name="messages">Messages</string>
+    <string name="permission_required">Location, Bluetooth and Nearby permissions are required for offline mesh communication.</string>
+    <string name="status_ready">Ready — Offline Mode</string>
+    <string name="status_advertising">Advertising &amp; Discovering…</string>
+    <string name="status_connected">Connected to %1$d peer(s)</string>
+</resources>
