@@ -1,0 +1,7 @@
+{
+  "name": "ResilientMesh",
+  "description": "Cloud Dynasty ResilientMesh — Offline local mesh messaging, device trust pairing, multi-hop store-and-forward, emergency SOS, location sharing, and Meshtastic LoRa hardware bridge.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
