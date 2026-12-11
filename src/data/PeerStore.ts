@@ -7,16 +7,51 @@ interface StoredPeerRecord {
   name: string;
   lastSeen: number;
   isTrusted: boolean;
+  publicKey?: string;
+  keyFingerprint?: string;
+}
+
+export interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+function createMemoryStorage(): KeyValueStorage {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => {
+      map.set(k, v);
+    },
+    removeItem: (k) => {
+      map.delete(k);
+    },
+  };
 }
 
 /**
- * Lightweight persistent store for trusted peers (Phase 2).
+ * Lightweight persistent store for trusted peers (Phase 2 + Priority 3 public-key pinning).
  * Uses localStorage + JSON, matching SharedPreferences semantics from Android PeerStore.
  */
 export class PeerStore {
+  private readonly storage: KeyValueStorage;
+  private readonly storageKey: string;
+
+  constructor(storage?: KeyValueStorage, scope?: string) {
+    if (storage) {
+      this.storage = storage;
+    } else if (typeof localStorage !== 'undefined') {
+      this.storage = localStorage;
+    } else {
+      this.storage = createMemoryStorage();
+    }
+    this.storageKey = scope?.trim() ? `${STORAGE_KEY}:${scope.trim()}` : STORAGE_KEY;
+  }
+
   getTrustedPeers(): Peer[] {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) ?? '[]';
+      const raw = this.storage.getItem(this.storageKey) ?? '[]';
       const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
       return parsed
@@ -28,12 +63,19 @@ export class PeerStore {
             isConnected: false,
             lastSeen: typeof obj.lastSeen === 'number' ? obj.lastSeen : 0,
             isTrusted: true,
+            publicKey: typeof obj.publicKey === 'string' ? obj.publicKey : undefined,
+            keyFingerprint:
+              typeof obj.keyFingerprint === 'string' ? obj.keyFingerprint : undefined,
           })
         )
         .filter((p) => p.endpointId.trim().length > 0 || p.name.trim().length > 0);
     } catch {
       return [];
     }
+  }
+
+  getTrustedPeer(name: string): Peer | null {
+    return this.getTrustedPeers().find((p) => p.name === name) ?? null;
   }
 
   saveTrustedPeer(peer: Peer): void {
@@ -63,7 +105,7 @@ export class PeerStore {
   }
 
   clearAll(): void {
-    localStorage.removeItem(STORAGE_KEY);
+    this.storage.removeItem(this.storageKey);
   }
 
   private write(peers: Peer[]): void {
@@ -72,7 +114,9 @@ export class PeerStore {
       name: p.name,
       lastSeen: p.lastSeen,
       isTrusted: true,
+      publicKey: p.publicKey,
+      keyFingerprint: p.keyFingerprint,
     }));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(serialized));
+    this.storage.setItem(this.storageKey, JSON.stringify(serialized));
   }
 }

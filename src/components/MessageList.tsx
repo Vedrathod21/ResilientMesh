@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { ExternalLink, MapPin } from 'lucide-react';
+import { ExternalLink, Lock, MapPin } from 'lucide-react';
 import { LocationHelper } from '../data/LocationHelper';
 import {
   formatLocationSummary,
+  getRemainingTtlMs,
   hasMessageLocation,
+  maxHopsForType,
   type Message,
   MessageType,
 } from '../models/Message';
@@ -11,6 +13,8 @@ import {
 interface MessageListProps {
   messages: Message[];
   localName: string;
+  debugOverlay?: boolean;
+  onAcknowledgeSos?: (senderName: string) => void;
 }
 
 function formatTime(timestamp: number): string {
@@ -23,7 +27,20 @@ function formatTime(timestamp: number): string {
   });
 }
 
-export function MessageList({ messages, localName }: MessageListProps) {
+function formatTtl(ms: number): string {
+  if (ms <= 0) return '0s';
+  const totalSec = Math.ceil(ms / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return mins > 0 ? `${mins}m${secs.toString().padStart(2, '0')}s` : `${secs}s`;
+}
+
+export function MessageList({
+  messages,
+  localName,
+  debugOverlay = false,
+  onAcknowledgeSos,
+}: MessageListProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -53,8 +70,8 @@ export function MessageList({ messages, localName }: MessageListProps) {
           let contentColor = 'text-[#F4F3EF]';
 
           if (isSos) {
-            containerClasses = 'bg-[#C8A96B]/15 border-[#C8A96B]/45';
-            contentColor = 'text-[#C8A96B]';
+            containerClasses = 'bg-[#B71C1C]/15 border-[#F44336]/55 border-l-4 border-l-[#F44336]';
+            contentColor = 'text-[#F4F3EF] font-medium';
           } else if (isLocation) {
             containerClasses = 'bg-[#315D91]/20 border-[#315D91]/50';
             contentColor = 'text-[#D9E0E8]';
@@ -97,7 +114,7 @@ export function MessageList({ messages, localName }: MessageListProps) {
                       <span className="text-[#929CAB]" aria-hidden="true">
                         ·
                       </span>
-                      <span className="text-[#F44336] font-semibold">SOS</span>
+                      <span className="text-[#F44336] font-bold">SOS</span>
                     </>
                   )}
                   {isLocation && (
@@ -106,6 +123,28 @@ export function MessageList({ messages, localName }: MessageListProps) {
                         ·
                       </span>
                       <span className="text-[#D9E0E8] font-medium">LOC</span>
+                    </>
+                  )}
+                  {msg.encryptionStatus === 'e2e' && (
+                    <>
+                      <span className="text-[#929CAB]" aria-hidden="true">
+                        ·
+                      </span>
+                      <span
+                        title="End-to-end encrypted (X25519 + XChaCha20-Poly1305)"
+                        className="inline-flex items-center gap-0.5 text-[#4CAF50] font-medium"
+                      >
+                        <Lock className="w-3 h-3" aria-hidden="true" />
+                        E2E
+                      </span>
+                    </>
+                  )}
+                  {msg.encryptionStatus === 'decrypt-failed' && (
+                    <>
+                      <span className="text-[#929CAB]" aria-hidden="true">
+                        ·
+                      </span>
+                      <span className="text-[#F44336] font-semibold">AUTH FAIL</span>
                     </>
                   )}
                 </div>
@@ -122,21 +161,50 @@ export function MessageList({ messages, localName }: MessageListProps) {
                 {msg.content}
               </p>
 
-              {hasLoc && (
+              {(hasLoc || (isSos && !isSelf && onAcknowledgeSos)) && (
                 <div className="mt-2 pt-2 border-t border-[#252F3D]/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-[#D9E0E8] font-mono-tabular">
-                    <MapPin className="w-3.5 h-3.5 text-[#C8A96B]" aria-hidden="true" />
-                    {formatLocationSummary(msg)}
+                  {hasLoc ? (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="inline-flex items-center gap-1.5 text-[#D9E0E8] font-mono-tabular">
+                        <MapPin className="w-3.5 h-3.5 text-[#C8A96B]" aria-hidden="true" />
+                        {formatLocationSummary(msg)}
+                      </span>
+                      <a
+                        href={LocationHelper.osmLink(msg.latitude as number, msg.longitude as number)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[#C8A96B] hover:underline whitespace-nowrap shrink-0"
+                      >
+                        OpenStreetMap
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      </a>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
+
+                  {isSos && !isSelf && onAcknowledgeSos && (
+                    <button
+                      type="button"
+                      onClick={() => onAcknowledgeSos(msg.senderName)}
+                      className="px-2.5 py-1 text-[11px] font-semibold text-[#030509] bg-[#C8A96B] rounded-lg hover:bg-[#d5b97f] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Acknowledge SOS
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {debugOverlay && (
+                <div className="mt-2 pt-1.5 border-t border-[#252F3D]/50 text-[11px] font-mono-tabular text-[#929CAB] flex flex-wrap gap-x-2.5 gap-y-0.5">
+                  <span>id:{msg.id.slice(0, 8)}</span>
+                  <span>type:{msg.type}</span>
+                  <span>
+                    hop:{msg.hopCount}/{maxHopsForType(msg)}
                   </span>
-                  <a
-                    href={LocationHelper.osmLink(msg.latitude as number, msg.longitude as number)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[#C8A96B] hover:underline whitespace-nowrap shrink-0"
-                  >
-                    OpenStreetMap
-                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                  </a>
+                  <span>emg:{msg.isEmergency ? 1 : 0}</span>
+                  <span>enc:{msg.encryptionStatus ?? 'transport'}</span>
+                  <span>ttl:{formatTtl(getRemainingTtlMs(msg))}</span>
                 </div>
               )}
             </article>

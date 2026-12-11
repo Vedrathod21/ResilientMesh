@@ -1,16 +1,25 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Lock, Radio, Send } from 'lucide-react';
+import { Bluetooth, ChevronDown, ChevronUp, Lock, Radio, Send, Usb } from 'lucide-react';
+import type { BridgeStats } from '../hardware/BridgeRouter';
 import { type MeshtasticSnapshot, MESHTASTIC_UUIDS } from '../hardware/MeshtasticBridge';
+import type { DiscoveryPhase, DiscoveryProfileSpec } from '../network/DiscoveryProfile';
 
 interface HardwareBridgePanelProps {
   radioSnapshot: MeshtasticSnapshot;
+  bridgeStats: BridgeStats;
   checklist: string[];
   localName: string;
   autoAcceptTrusted: boolean;
   pendingStoreSize: number;
   seenCount: number;
   cryptoEnabled: boolean;
+  localKeyFingerprint: string;
+  discoverySpec: DiscoveryProfileSpec;
+  discoveryPhase: DiscoveryPhase;
+  heartbeatsEmitted: number;
   onConnectSimulatedRadio: () => void;
+  onConnectBleRadio: () => void;
+  onConnectSerialRadio: () => void;
   onDisconnectRadio: () => void;
   onSimulateInboundRadio: (fromNode: string, text: string, isEmergency: boolean) => void;
   onSimulateRelayHop: (hopCount: number) => void;
@@ -19,13 +28,20 @@ interface HardwareBridgePanelProps {
 
 export function HardwareBridgePanel({
   radioSnapshot,
+  bridgeStats,
   checklist,
   localName,
   autoAcceptTrusted,
   pendingStoreSize,
   seenCount,
   cryptoEnabled,
+  localKeyFingerprint,
+  discoverySpec,
+  discoveryPhase,
+  heartbeatsEmitted,
   onConnectSimulatedRadio,
+  onConnectBleRadio,
+  onConnectSerialRadio,
   onDisconnectRadio,
   onSimulateInboundRadio,
   onSimulateRelayHop,
@@ -45,7 +61,7 @@ export function HardwareBridgePanel({
 
   return (
     <aside className="space-y-4">
-      {/* Phase 5: Meshtastic / LoRa Bridge */}
+      {/* Phase 5 + Priority 5: Meshtastic / LoRa Bridge */}
       <section className="bg-[#101827] border border-[#252F3D] rounded-xl p-4 space-y-3.5">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -56,15 +72,7 @@ export function HardwareBridgePanel({
             <p className="text-xs text-[#929CAB] mt-0.5">{radioSnapshot.statusText}</p>
           </div>
 
-          {!radioSnapshot.isConnected ? (
-            <button
-              type="button"
-              onClick={onConnectSimulatedRadio}
-              className="px-3 py-1.5 text-xs font-medium text-[#030509] bg-[#C8A96B] rounded-lg hover:bg-[#d5b97f] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8A96B]"
-            >
-              Connect Sim Radio
-            </button>
-          ) : (
+          {radioSnapshot.isConnected && (
             <button
               type="button"
               onClick={onDisconnectRadio}
@@ -75,6 +83,65 @@ export function HardwareBridgePanel({
           )}
         </div>
 
+        {!radioSnapshot.isConnected && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={onConnectSimulatedRadio}
+                className="px-3 py-1.5 text-xs font-semibold text-[#030509] bg-[#C8A96B] rounded-lg hover:bg-[#d5b97f] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Connect Sim Radio
+              </button>
+              <button
+                type="button"
+                disabled={!radioSnapshot.capabilities.webBluetoothSupported}
+                onClick={onConnectBleRadio}
+                title={
+                  radioSnapshot.capabilities.webBluetoothSupported
+                    ? 'Pair physical Meshtastic BLE radio'
+                    : 'Web Bluetooth unavailable in this browser'
+                }
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                  radioSnapshot.capabilities.webBluetoothSupported
+                    ? 'bg-[#080F1D] border-[#252F3D] text-[#D9E0E8] hover:border-[#C8A96B]/60 cursor-pointer'
+                    : 'bg-[#080F1D]/50 border-[#252F3D]/60 text-[#929CAB]/60 cursor-not-allowed'
+                }`}
+              >
+                <Bluetooth className="w-3.5 h-3.5" aria-hidden="true" />
+                BLE Radio
+              </button>
+              <button
+                type="button"
+                disabled={!radioSnapshot.capabilities.webSerialSupported}
+                onClick={onConnectSerialRadio}
+                title={
+                  radioSnapshot.capabilities.webSerialSupported
+                    ? 'Connect USB-OTG Serial Meshtastic node (115200 baud)'
+                    : 'Web Serial unavailable in this browser'
+                }
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                  radioSnapshot.capabilities.webSerialSupported
+                    ? 'bg-[#080F1D] border-[#252F3D] text-[#D9E0E8] hover:border-[#C8A96B]/60 cursor-pointer'
+                    : 'bg-[#080F1D]/50 border-[#252F3D]/60 text-[#929CAB]/60 cursor-not-allowed'
+                }`}
+              >
+                <Usb className="w-3.5 h-3.5" aria-hidden="true" />
+                USB Serial
+              </button>
+            </div>
+            <p className="text-[11px] text-[#929CAB] leading-relaxed">
+              {radioSnapshot.capabilities.note}
+            </p>
+          </div>
+        )}
+
+        {radioSnapshot.lastError && (
+          <div className="bg-[#B71C1C]/15 border border-[#F44336]/45 rounded-lg px-2.5 py-1.5 text-[11px] text-[#F44336]">
+            {radioSnapshot.lastError}
+          </div>
+        )}
+
         {radioSnapshot.nodes.length > 0 && (
           <div className="border-t border-[#252F3D] pt-3 space-y-2">
             {radioSnapshot.nodes.map((node) => (
@@ -82,18 +149,52 @@ export function HardwareBridgePanel({
                 <div className="flex items-center justify-between text-[#D9E0E8]">
                   <span className="font-medium">{node.displayName}</span>
                   <span className="font-mono-tabular text-[#4CAF50]">
-                    {node.batteryPercent ?? 0}% battery
+                    {node.batteryPercent !== null && node.batteryPercent !== undefined
+                      ? `${node.batteryPercent}% battery`
+                      : radioSnapshot.mode.toUpperCase()}
                   </span>
                 </div>
                 <div className="text-[#929CAB] font-mono-tabular flex flex-wrap gap-x-2 gap-y-0.5">
                   <span>{node.transportType}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{node.macAddress}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>fw {node.firmwareVersion}</span>
+                  {node.macAddress && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{node.macAddress}</span>
+                    </>
+                  )}
+                  {node.firmwareVersion && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{node.firmwareVersion}</span>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* BridgeRouter & Wire Frame Metrics */}
+        <div className="border-t border-[#252F3D] pt-2.5 grid grid-cols-3 gap-1.5 text-center font-mono-tabular">
+          <div className="bg-[#080F1D] border border-[#252F3D] rounded-lg p-1.5">
+            <div className="text-[10px] text-[#929CAB]">PHONE→LORA</div>
+            <div className="text-xs font-semibold text-[#C8A96B]">{bridgeStats.phoneToLora}</div>
+          </div>
+          <div className="bg-[#080F1D] border border-[#252F3D] rounded-lg p-1.5">
+            <div className="text-[10px] text-[#929CAB]">LORA→PHONE</div>
+            <div className="text-xs font-semibold text-[#4CAF50]">{bridgeStats.loraToPhone}</div>
+          </div>
+          <div className="bg-[#080F1D] border border-[#252F3D] rounded-lg p-1.5">
+            <div className="text-[10px] text-[#929CAB]">LOOPS BLK</div>
+            <div className="text-xs font-semibold text-[#D9E0E8]">
+              {bridgeStats.loopsPrevented}
+            </div>
+          </div>
+        </div>
+        {radioSnapshot.lastTxFrameBytes > 0 && (
+          <div className="text-[11px] font-mono-tabular text-[#929CAB] flex justify-between">
+            <span>Last ToRadio Frame</span>
+            <span>{radioSnapshot.lastTxFrameBytes}B (protobuf)</span>
           </div>
         )}
 
@@ -140,7 +241,7 @@ export function HardwareBridgePanel({
             onClick={() => setShowChecklist((v) => !v)}
             className="w-full flex items-center justify-between text-xs font-medium text-[#AAB7C8] hover:text-[#F4F3EF] py-1 cursor-pointer"
           >
-            <span>BLE Hardware Integration Spec</span>
+            <span>BLE & Serial Hardware Spec</span>
             {showChecklist ? (
               <ChevronUp className="w-4 h-4" aria-hidden="true" />
             ) : (
@@ -178,6 +279,22 @@ export function HardwareBridgePanel({
             <dd className="text-[#F4F3EF] font-mono-tabular truncate max-w-[18ch]">{localName}</dd>
           </div>
           <div className="flex items-center justify-between gap-2">
+            <dt className="text-[#929CAB]">Discovery Duty</dt>
+            <dd className="text-[#D9E0E8] font-mono-tabular">
+              {discoveryPhase === 'sos-boost' ? (
+                <span className="text-[#F44336] font-semibold">SOS Boost (3s · 100%)</span>
+              ) : (
+                <span>
+                  {discoverySpec.shortLabel} · {discoverySpec.dutyCyclePercent}%
+                </span>
+              )}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <dt className="text-[#929CAB]">Heartbeats Sent</dt>
+            <dd className="text-[#D9E0E8] font-mono-tabular">{heartbeatsEmitted}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-2">
             <dt className="text-[#929CAB]">Store-and-Forward Queue</dt>
             <dd className="text-[#D9E0E8] font-mono-tabular">{pendingStoreSize} queued</dd>
           </div>
@@ -187,10 +304,18 @@ export function HardwareBridgePanel({
           </div>
           <div className="flex items-center justify-between gap-2">
             <dt className="text-[#929CAB]">Application E2E Crypto</dt>
-            <dd className="text-[#AAB7C8]">
-              {cryptoEnabled ? 'Active' : 'NoopCryptoEngine (Transport only)'}
+            <dd className={cryptoEnabled ? 'text-[#4CAF50] font-medium' : 'text-[#AAB7C8]'}>
+              {cryptoEnabled
+                ? 'X25519 + XChaCha20 (Directed)'
+                : 'NoopCryptoEngine (Transport only)'}
             </dd>
           </div>
+          {cryptoEnabled && localKeyFingerprint && (
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-[#929CAB]">Local Key ID</dt>
+              <dd className="text-[#D9E0E8] font-mono-tabular">{localKeyFingerprint}</dd>
+            </div>
+          )}
         </dl>
 
         <div className="border-t border-[#252F3D] pt-3 flex items-center justify-between gap-3">

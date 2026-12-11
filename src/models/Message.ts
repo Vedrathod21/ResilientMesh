@@ -5,6 +5,8 @@ export enum MessageType {
   SYSTEM = 'SYSTEM',
 }
 
+export type EncryptionStatus = 'e2e' | 'transport' | 'decrypt-failed';
+
 export interface Message {
   id: string;
   senderId: string;
@@ -19,6 +21,7 @@ export interface Message {
   latitude?: number | null;
   longitude?: number | null;
   accuracyMeters?: number | null;
+  encryptionStatus?: EncryptionStatus;
 }
 
 export const MESSAGE_CONSTANTS = {
@@ -63,8 +66,25 @@ export function getExpiresAt(msg: Message): number {
   return msg.timestamp + msg.ttlMs;
 }
 
+export function getRemainingTtlMs(msg: Message, now: number = Date.now()): number {
+  return Math.max(0, getExpiresAt(msg) - now);
+}
+
 export function isMessageExpired(msg: Message, now: number = Date.now()): boolean {
   return now > getExpiresAt(msg);
+}
+
+export function isValidMessage(msg: Message): boolean {
+  return (
+    msg.id.trim().length > 0 &&
+    msg.senderName.trim().length > 0 &&
+    Number.isFinite(msg.timestamp) &&
+    msg.timestamp > 0 &&
+    Number.isFinite(msg.hopCount) &&
+    msg.hopCount >= 0 &&
+    Number.isFinite(msg.ttlMs) &&
+    msg.ttlMs > 0
+  );
 }
 
 export function maxHopsForType(msg: Message): number {

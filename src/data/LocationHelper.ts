@@ -6,14 +6,17 @@ export interface LocationFix {
   time: number;
 }
 
-export type LocationPermissionState = 'unknown' | 'granted' | 'denied' | 'unavailable';
+export type LocationPermissionState = 'unknown' | 'granted' | 'denied' | 'prompt' | 'unavailable';
+export type LocationErrorReason = 'none' | 'denied' | 'unavailable' | 'timeout' | 'unsupported';
 
 /**
- * Phase 4 — lightweight last-known location helper using browser Geolocation API.
+ * Phase 4 + Field Hardening — lightweight last-known location helper using browser Geolocation API.
+ * Distinguishes permission denial from GPS timeout/unavailability so SOS never fails closed.
  */
 class LocationHelperImpl {
   private cachedFix: LocationFix | null = null;
   private permissionState: LocationPermissionState = 'unknown';
+  private lastErrorReason: LocationErrorReason = 'none';
 
   lastKnown(): LocationFix | null {
     return this.cachedFix;
@@ -23,13 +26,36 @@ class LocationHelperImpl {
     return this.permissionState;
   }
 
+  getLastErrorReason(): LocationErrorReason {
+    return this.lastErrorReason;
+  }
+
   isSupported(): boolean {
     return typeof navigator !== 'undefined' && 'geolocation' in navigator;
+  }
+
+  async checkPermissionStatus(): Promise<LocationPermissionState> {
+    if (!this.isSupported()) {
+      this.permissionState = 'unavailable';
+      return this.permissionState;
+    }
+    try {
+      if (typeof navigator.permissions?.query === 'function') {
+        const result = await navigator.permissions.query({ name: 'geolocation' });
+        if (result.state === 'granted' || result.state === 'denied' || result.state === 'prompt') {
+          this.permissionState = result.state;
+        }
+      }
+    } catch {
+      // Some browsers reject geolocation permission query; keep existing state
+    }
+    return this.permissionState;
   }
 
   async refreshLocation(timeoutMs = 8000): Promise<LocationFix | null> {
     if (!this.isSupported()) {
       this.permissionState = 'unavailable';
+      this.lastErrorReason = 'unsupported';
       return this.cachedFix;
     }
 
@@ -37,6 +63,7 @@ class LocationHelperImpl {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           this.permissionState = 'granted';
+          this.lastErrorReason = 'none';
           const fix: LocationFix = {
             latitude: pos.coords.latitude,
             longitude: pos.coords.longitude,
@@ -50,6 +77,11 @@ class LocationHelperImpl {
         (err) => {
           if (err.code === err.PERMISSION_DENIED) {
             this.permissionState = 'denied';
+            this.lastErrorReason = 'denied';
+          } else if (err.code === err.POSITION_UNAVAILABLE) {
+            this.lastErrorReason = 'unavailable';
+          } else if (err.code === err.TIMEOUT) {
+            this.lastErrorReason = 'timeout';
           }
           resolve(this.cachedFix);
         },

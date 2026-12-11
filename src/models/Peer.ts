@@ -5,6 +5,9 @@ export interface Peer {
   lastSeen: number;
   isTrusted: boolean;
   isSimulated?: boolean;
+  publicKey?: string;
+  keyFingerprint?: string;
+  keyMismatch?: boolean;
 }
 
 export function createPeer(
@@ -20,5 +23,8 @@ export function createPeer(
     lastSeen: partial.lastSeen ?? Date.now(),
     isTrusted: partial.isTrusted ?? false,
     isSimulated: partial.isSimulated ?? false,
+    publicKey: partial.publicKey,
+    keyFingerprint: partial.keyFingerprint,
+    keyMismatch: partial.keyMismatch ?? false,
   };
 }
