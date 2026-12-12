@@ -1,20 +1,39 @@
-# Contributing to ResilientMesh
+# Contributing Guidelines
 
-Thank you for helping build communication that works when the internet does not.
+Thank you for your interest in contributing to **ResilientMesh**!
 
-## Principles
-1. Research before implementation.
-2. Prefer open-source, offline-first designs.
-3. Never assume internet connectivity.
-4. Distinguish proposed, implemented, and field-verified behaviour.
-5. Do not claim radio range, battery life, or security properties without measurement.
+## How to Contribute
 
-## Development
-- Android Studio, minSdk 26, Kotlin
-- Unit tests for model/serialization changes (`Message*Test`, `HardwareBridgeTest`)
-- Physical devices required for Nearby / GPS / BLE radio validation
+1. Fork the repository.
+2. Clone your fork:
+   ```bash
+   git clone https://github.com/<your-username>/ResilientMesh.git
+   ```
+3. Create a new branch:
+   ```bash
+   git checkout -b feature/your-feature-name
+   ```
+4. Make your changes.
+5. Test your changes:
+   ```bash
+   npm run lint
+   npm run build
+   ```
+6. Commit your changes with clear commit messages.
+7. Open a Pull Request describing what problem you solved and how you tested it.
 
-## Pull requests
-- Describe the problem and the threat/use context
-- Note any new permissions or hardware assumptions
-- Update docs in `docs/` when behaviour changes
+## Code Guidelines
+
+- Write clean and readable TypeScript and React code.
+- Follow existing coding conventions and modular folder structure (`src/models`, `src/network`, `src/hardware`, `src/data`, `src/crypto`, `src/components`).
+- Preserve offline-first behavior and never assume continuous internet connectivity.
+- Distinguish clearly between simulated/prototype behavior and hardware-verified behavior.
+- Add comments where protocol invariants (TTL, hop budgets, wire serialization) matter.
+- Update documentation (`README.md`, `FAQ.md`, or `docs/`) when behavior changes.
+- Test before submitting changes.
+
+## Reporting Issues
+
+Use GitHub Issues with the [Bug Report Template](.github/ISSUE_TEMPLATE/bug_report.md) to report bugs or suggest features.
+
+Thank you for helping improve this project!
